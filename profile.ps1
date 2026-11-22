@@ -18,6 +18,7 @@ function u {
     }
 }
 
+Set-Alias -Name a -Value agy
 Set-Alias -Name c -Value Clear-Host
 Set-Alias -Name n -Value nvim
 Set-Alias -Name p -Value pi

@@ -51,7 +51,7 @@ try {
     It 'forwards arguments and input through the command shortcuts' {
         $shimDirectory = Join-Path $TestDrive 'agent-shims'
         New-Item -ItemType Directory -Path $shimDirectory | Out-Null
-        foreach ($name in @('nvim', 'pi', 'codex', 'uv')) {
+        foreach ($name in @('agy', 'nvim', 'pi', 'codex', 'uv')) {
             Set-Content -LiteralPath (Join-Path $shimDirectory "$name.ps1") -Value @'
 [pscustomobject]@{ Arguments = @($args); Incoming = @($input); ExpectingInput = $MyInvocation.ExpectingInput }
 '@
@@ -61,17 +61,18 @@ $ErrorActionPreference = 'Stop'
 . $args[0]
 . $args[0]
 $env:PATH = $args[1] + [IO.Path]::PathSeparator + $env:PATH
+if ((Get-Alias a).Definition -ne 'agy') { throw 'a must resolve to agy' }
 if ((Get-Alias n).Definition -ne 'nvim') { throw 'n must resolve to nvim' }
 if ((Get-Alias p).Definition -ne 'pi') { throw 'p must resolve to pi' }
 if ((Get-Command u).CommandType -ne 'Function') { throw 'u must be a function' }
-foreach ($name in @('nvim', 'pi', 'codex', 'uv')) {
+foreach ($name in @('agy', 'nvim', 'pi', 'codex', 'uv')) {
     $command = Get-Command $name
     if ($command.CommandType -ne 'ExternalScript' -or
         $command.Source -ne (Join-Path $args[1] "$name.ps1")) {
         throw "$name did not resolve to its standard shim"
     }
 }
-foreach ($name in @('nvim', 'n', 'pi', 'p', 'codex', 'uv', 'u')) {
+foreach ($name in @('agy', 'a', 'nvim', 'n', 'pi', 'p', 'codex', 'uv', 'u')) {
     $result = & $name --help '--' 'two words' '"quoted"' ''
     $expected = @('--help', '--', 'two words', '"quoted"', '')
     if ($name -eq 'u') { $expected = @('run', 'python') + $expected }
@@ -147,7 +148,7 @@ $ErrorActionPreference = 'Stop'
 $originalPrompt = prompt
 . $args[0]
 . $args[0]
-foreach ($name in @('node', 'python', 'pi', 'uv')) {
+foreach ($name in @('agy', 'node', 'python', 'pi', 'uv')) {
     if ((Split-Path (Get-Command $name).Source) -ne (Split-Path (& mise.exe which $name))) { throw "Not selected by mise: $name" }
 }
 if ((prompt) -cne $originalPrompt) { throw 'Default prompt was changed' }
