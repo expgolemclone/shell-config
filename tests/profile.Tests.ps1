@@ -145,6 +145,7 @@ try {
         Set-Content -LiteralPath (Join-Path $project 'mise.toml') -Value "[env]`nPROFILE_MISE_TEST = 'project-only'"
         $check = @'
 $ErrorActionPreference = 'Stop'
+Remove-Item Env:WT_SESSION -ErrorAction SilentlyContinue
 $originalPrompt = prompt
 . $args[0]
 . $args[0]
@@ -152,6 +153,7 @@ foreach ($name in @('agy', 'node', 'python', 'pi', 'uv')) {
     if ((Split-Path (Get-Command $name).Source) -ne (Split-Path (& mise.exe which $name))) { throw "Not selected by mise: $name" }
 }
 if ((prompt) -cne $originalPrompt) { throw 'Default prompt was changed' }
+if ((Get-Command prompt).Definition -notmatch '_mise_hook') { throw 'Reloading the profile lost the mise prompt hook' }
 & mise.exe trust (Join-Path $args[1] 'mise.toml')
 if ($LASTEXITCODE) { throw 'Could not trust the test configuration' }
 Push-Location -LiteralPath $args[1]
@@ -165,6 +167,59 @@ try {
 if (Test-Path Env:PROFILE_MISE_TEST) { throw 'Project environment leaked after leaving the directory' }
 '@
         & pwsh -NoProfile -Command "& { $check } '$($profilePath.Replace("'", "''"))' '$($project.Replace("'", "''"))'"
+        $LASTEXITCODE | Should -Be 0
+    }
+
+    It 'reports the current directory to the window title and Windows Terminal' {
+        $directory = Join-Path $TestDrive 'prompt path 日本語'
+        New-Item -ItemType Directory -Path $directory | Out-Null
+        $check = @'
+$ErrorActionPreference = 'Stop'
+Remove-Item Env:WT_SESSION -ErrorAction SilentlyContinue
+. $args[0]
+. $args[0]
+$resolvedDirectory = (Get-Item -LiteralPath $args[1]).FullName
+$esc = [char]27
+Push-Location -LiteralPath $resolvedDirectory
+try {
+    $plainPrompt = prompt
+    if ($plainPrompt -cne "PS $resolvedDirectory> ") { throw "Unexpected prompt outside Windows Terminal: $plainPrompt" }
+    if ($Host.UI.RawUI.WindowTitle -cne $resolvedDirectory) { throw "Unexpected window title: $($Host.UI.RawUI.WindowTitle)" }
+
+    $env:WT_SESSION = 'test-session'
+    $wtPrompt = prompt
+    $expectedWtPrompt = "${esc}]9;9;`"$resolvedDirectory`"${esc}\PS $resolvedDirectory> "
+    if ($wtPrompt -cne $expectedWtPrompt) { throw "Unexpected Windows Terminal prompt: $wtPrompt" }
+    if ($Host.UI.RawUI.WindowTitle -cne $resolvedDirectory) { throw "Unexpected WT window title: $($Host.UI.RawUI.WindowTitle)" }
+
+    New-PSDrive -Name ProfilePromptTest -PSProvider FileSystem -Root $resolvedDirectory | Out-Null
+    Push-Location -LiteralPath 'ProfilePromptTest:\'
+    try {
+        $expectedDrivePath = "$resolvedDirectory\"
+        $drivePrompt = prompt
+        $expectedDrivePrompt = "${esc}]9;9;`"$expectedDrivePath`"${esc}\PS ProfilePromptTest:\> "
+        if ($drivePrompt -cne $expectedDrivePrompt) { throw "Unexpected FileSystem PSDrive prompt: $($drivePrompt -replace $esc, '<ESC>')" }
+        if ($Host.UI.RawUI.WindowTitle -cne $expectedDrivePath) { throw "Expected provider path in window title: $($Host.UI.RawUI.WindowTitle)" }
+    } finally {
+        Pop-Location
+        Remove-PSDrive -Name ProfilePromptTest
+    }
+
+    if ($IsWindows) {
+        Push-Location -LiteralPath 'HKCU:\'
+        try {
+            $registryPrompt = prompt
+            if ($registryPrompt -cne 'PS HKCU:\> ') { throw "Non-filesystem provider must not emit OSC 9;9: $registryPrompt" }
+            if ($Host.UI.RawUI.WindowTitle -cne 'HKCU:\') { throw "Unexpected non-filesystem window title: $($Host.UI.RawUI.WindowTitle)" }
+        } finally {
+            Pop-Location
+        }
+    }
+} finally {
+    Pop-Location
+}
+'@
+        & pwsh -NoProfile -Command "& { $check } '$($profilePath.Replace("'", "''"))' '$($directory.Replace("'", "''"))'"
         $LASTEXITCODE | Should -Be 0
     }
 

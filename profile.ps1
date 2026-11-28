@@ -44,4 +44,18 @@ if (Get-Module -ListAvailable -Name PSReadLine) {
     }
 }
 
+Remove-Variable -Scope Global -Name __mise_pwsh_previous_prompt_function -ErrorAction SilentlyContinue
+function global:prompt {
+    $loc = $ExecutionContext.SessionState.Path.CurrentLocation
+    if ($loc.Provider.Name -eq 'FileSystem') {
+        $Host.UI.RawUI.WindowTitle = $loc.ProviderPath
+        if ($env:WT_SESSION) {
+            return "$([char]27)]9;9;`"$($loc.ProviderPath)`"$([char]27)\PS $loc$('>' * ($nestedPromptLevel + 1)) "
+        }
+    } else {
+        $Host.UI.RawUI.WindowTitle = $loc.Path
+    }
+    "PS $loc$('>' * ($nestedPromptLevel + 1)) "
+}
+
 (& mise.exe activate pwsh) | Out-String | Invoke-Expression
