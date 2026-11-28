@@ -1,6 +1,6 @@
 BeforeAll {
     $ErrorActionPreference = 'Stop'
-    $profilePath = Join-Path (Split-Path -Parent $PSScriptRoot) 'profile.ps1'
+    $profilePath = Join-Path (Split-Path -Parent $PSScriptRoot) 'pwsh/profile.ps1'
 }
 
 Describe 'PowerShell profile' {
@@ -150,11 +150,11 @@ $originalPrompt = prompt
 . $args[0]
 . $args[0]
 foreach ($name in @('agy', 'node', 'python', 'pi', 'uv')) {
-    if ((Split-Path (Get-Command $name).Source) -ne (Split-Path (& mise.exe which $name))) { throw "Not selected by mise: $name" }
+    if ((Split-Path (Get-Command $name).Source) -ne (Split-Path (& mise which $name))) { throw "Not selected by mise: $name" }
 }
 if ((prompt) -cne $originalPrompt) { throw 'Default prompt was changed' }
 if ((Get-Command prompt).Definition -notmatch '_mise_hook') { throw 'Reloading the profile lost the mise prompt hook' }
-& mise.exe trust (Join-Path $args[1] 'mise.toml')
+& mise trust (Join-Path $args[1] 'mise.toml')
 if ($LASTEXITCODE) { throw 'Could not trust the test configuration' }
 Push-Location -LiteralPath $args[1]
 try {
@@ -162,7 +162,7 @@ try {
     if ((prompt) -notmatch 'PS .+>+ $') { throw 'Project activation changed the prompt' }
 } finally {
     Pop-Location
-    & mise.exe untrust (Join-Path $args[1] 'mise.toml')
+    & mise untrust (Join-Path $args[1] 'mise.toml')
 }
 if (Test-Path Env:PROFILE_MISE_TEST) { throw 'Project environment leaked after leaving the directory' }
 '@

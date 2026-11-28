@@ -58,4 +58,4 @@ function global:prompt {
     "PS $loc$('>' * ($nestedPromptLevel + 1)) "
 }
 
-(& mise.exe activate pwsh) | Out-String | Invoke-Expression
+(& mise activate pwsh) | Out-String | Invoke-Expression

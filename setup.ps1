@@ -7,6 +7,6 @@ $profilePath = $PROFILE.CurrentUserAllHosts
 if ($PSCmdlet.ShouldProcess($profilePath, 'Create PowerShell profile symbolic link')) {
     New-Item -ItemType Directory -Path (Split-Path -Parent $profilePath) -Force | Out-Null
     New-Item -ItemType SymbolicLink -Path $profilePath -Target (
-        Join-Path $PSScriptRoot 'profile.ps1'
+        Join-Path $PSScriptRoot 'pwsh/profile.ps1'
     ) | Out-Null
 }

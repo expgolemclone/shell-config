@@ -1,7 +1,7 @@
 BeforeAll {
     $repositoryRoot = Split-Path -Parent $PSScriptRoot
     $setup = Join-Path $repositoryRoot 'setup.ps1'
-    $sourceProfile = Join-Path $repositoryRoot 'profile.ps1'
+    $sourceProfile = Join-Path $repositoryRoot 'pwsh/profile.ps1'
     $newItem = Get-Command New-Item -CommandType Cmdlet
 
     function Invoke-TestSetup {

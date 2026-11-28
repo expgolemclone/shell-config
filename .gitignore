@@ -1,6 +1,1 @@
-*
-!.gitignore
-!profile.ps1
-!setup.ps1
-!tests/
-!tests/*.Tests.ps1
+/test-results/
