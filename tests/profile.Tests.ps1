@@ -117,9 +117,11 @@ $env:UV_CACHE_DIR = $args[1]
 . $args[0]
 Push-Location -LiteralPath $args[2]
 try {
-    $prefix = u -c 'import sys; print(sys.prefix)'
-    if ($LASTEXITCODE -ne 0 -or $prefix -ne (Join-Path $args[2] '.venv')) {
-        throw 'u must use the uv project environment'
+    $base = & (mise which python) -I -B -c 'import sys; print(sys.base_prefix)'
+    if ($LASTEXITCODE -ne 0 -or !$base) { throw 'Could not resolve the mise Python installation' }
+    $prefix, $projectBase = u -c 'import sys; print(sys.prefix); print(sys.base_prefix)'
+    if ($LASTEXITCODE -ne 0 -or $prefix -ne (Join-Path $args[2] '.venv') -or $projectBase -ne $base) {
+        throw 'u must use a project environment based on the mise Python installation'
     }
     $result = u -c 'import sys; print("|".join(sys.argv[1:]))' 'two words' '"quoted"' ''
     if ($LASTEXITCODE -ne 0 -or $result -cne 'two words|"quoted"|') {
@@ -170,12 +172,12 @@ if (Test-Path Env:PROFILE_MISE_TEST) { throw 'Project environment leaked after l
         $LASTEXITCODE | Should -Be 0
     }
 
-    It 'reports the current directory to the window title and Windows Terminal' {
-        $directory = Join-Path $TestDrive 'prompt path 日本語'
+    It 'reports the current directory to the title, WezTerm and Windows Terminal' {
+        $directory = Join-Path $TestDrive "prompt 日本語 # O'Brien %2F"
         New-Item -ItemType Directory -Path $directory | Out-Null
         $check = @'
 $ErrorActionPreference = 'Stop'
-Remove-Item Env:WT_SESSION -ErrorAction SilentlyContinue
+Remove-Item Env:WT_SESSION, Env:TERM_PROGRAM -ErrorAction SilentlyContinue
 . $args[0]
 . $args[0]
 $resolvedDirectory = (Get-Item -LiteralPath $args[1]).FullName
@@ -185,6 +187,22 @@ try {
     $plainPrompt = prompt
     if ($plainPrompt -cne "PS $resolvedDirectory> ") { throw "Unexpected prompt outside Windows Terminal: $plainPrompt" }
     if ($Host.UI.RawUI.WindowTitle -cne $resolvedDirectory) { throw "Unexpected window title: $($Host.UI.RawUI.WindowTitle)" }
+
+    $env:TERM_PROGRAM = 'WezTerm'
+    $out = [Console]::Out
+    $capture = [IO.StringWriter]::new()
+    try {
+        [Console]::SetOut($capture)
+        $wezPrompt = prompt
+    } finally {
+        [Console]::SetOut($out)
+        Remove-Item Env:TERM_PROGRAM
+    }
+    if ($wezPrompt -cne $plainPrompt) { throw 'OSC 7 must not change the visible prompt' }
+    if ($capture.ToString() -cnotmatch '^\x1b\]7;(file://[^\s\x1b]+)\x1b\\\z') {
+        throw 'Expected one OSC 7 file URI'
+    }
+    if (([uri]$Matches[1]).LocalPath -cne $resolvedDirectory) { throw 'WezTerm lost the literal working directory' }
 
     $env:WT_SESSION = 'test-session'
     $wtPrompt = prompt
