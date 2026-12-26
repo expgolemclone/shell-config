@@ -49,6 +49,10 @@ function global:prompt {
     $loc = $ExecutionContext.SessionState.Path.CurrentLocation
     if ($loc.Provider.Name -eq 'FileSystem') {
         $Host.UI.RawUI.WindowTitle = $loc.ProviderPath
+        if ($env:TERM_PROGRAM -eq 'WezTerm') {
+            $uri = [uri]::new($loc.ProviderPath, [UriKind]::Absolute)
+            [Console]::Write("`e]7;$($uri.AbsoluteUri)`e\")
+        }
         if ($env:WT_SESSION) {
             return "$([char]27)]9;9;`"$($loc.ProviderPath)`"$([char]27)\PS $loc$('>' * ($nestedPromptLevel + 1)) "
         }
